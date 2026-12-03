@@ -36,6 +36,26 @@ export const deltaKpi = (k: KpiInforme, comparadoCon: string): { texto: string; 
   return { texto: `${signo}${fmt(Math.abs(k.delta), decimales)} ${k.deltaUnidad} vs. ${comparadoCon}`, tono };
 };
 
+export type BloqueTexto = { tipo: "parrafo"; texto: string } | { tipo: "lista"; items: string[] };
+
+/**
+ * Texto del LLM (conclusion, lectura de seccion, analisis de un grafico) en bloques: un parrafo por
+ * linea y las lineas seguidas que empiezan con "- " juntas en una lista. Lo usan la vista y las descargas.
+ */
+export const bloquesTexto = (texto?: string | null): BloqueTexto[] => {
+  const bloques: BloqueTexto[] = [];
+  for (const linea of String(texto ?? "").split(/\r?\n/)) {
+    const l = linea.trim();
+    if (!l) continue;
+    const vineta = /^[-•]\s+/.exec(l);
+    const ultimo = bloques[bloques.length - 1];
+    if (!vineta) bloques.push({ tipo: "parrafo", texto: l });
+    else if (ultimo?.tipo === "lista") ultimo.items.push(l.slice(vineta[0].length));
+    else bloques.push({ tipo: "lista", items: [l.slice(vineta[0].length)] });
+  }
+  return bloques;
+};
+
 /**
  * Tamaños de letra en papel, en pt: la escala tipografica del sistema (px de pantalla) a 0,75 pt/px,
  * la equivalencia CSS. Asi el documento guarda la jerarquia de la app: cuerpo 10,5 pt, rotulo 8,25 pt.

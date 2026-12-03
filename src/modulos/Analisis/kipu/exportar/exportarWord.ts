@@ -5,6 +5,7 @@ import type { GraficoInforme } from "@/services/agenteService";
 import {
   COLOR_SEMAFORO_DOC,
   FILAS_TABLA_INDIVISIBLE,
+  bloquesTexto,
   deltaKpi,
   fuenteInforme,
   pt,
@@ -84,6 +85,20 @@ export const exportarWord = async (
       children: [new TextRun({ text: texto, bold: true, size: medios("subtitulo"), color: hex(color.identidad.base) })],
     });
 
+  /** Texto del LLM: un parrafo justificado por linea y las viñetas "- " como lista. */
+  const parrafos = (texto: string | undefined, espacioFinal = 120) => {
+    const salida: InstanceType<typeof Paragraph>[] = [];
+    for (const b of bloquesTexto(texto)) {
+      if (b.tipo === "parrafo") {
+        salida.push(new Paragraph({ keepLines: true, spacing: { after: 80 }, alignment: AlignmentType.JUSTIFIED, children: [new TextRun(b.texto)] }));
+      } else {
+        b.items.forEach((item) => salida.push(new Paragraph({ bullet: { level: 0 }, keepLines: true, spacing: { after: 40 }, children: [new TextRun(item)] })));
+      }
+    }
+    if (salida.length) salida.push(new Paragraph({ spacing: { after: espacioFinal - 40 }, children: [] }));
+    return salida;
+  };
+
   // ---- Encabezado
   cuerpo.push(
     new Paragraph({
@@ -109,7 +124,10 @@ export const exportarWord = async (
       }),
     );
   }
-  conclusion.push(new Paragraph({ keepLines: true, children: [new TextRun(informe.conclusion)] }));
+  for (const b of bloquesTexto(informe.conclusion)) {
+    if (b.tipo === "parrafo") conclusion.push(new Paragraph({ keepLines: true, spacing: { after: 60 }, alignment: AlignmentType.JUSTIFIED, children: [new TextRun(b.texto)] }));
+    else b.items.forEach((item) => conclusion.push(new Paragraph({ bullet: { level: 0 }, keepLines: true, children: [new TextRun(item)] })));
+  }
   if (informe.semaforo) {
     conclusion.push(
       new Paragraph({
@@ -236,6 +254,9 @@ export const exportarWord = async (
   // ---- Secciones
   informe.secciones.forEach((s, i) => {
     cuerpo.push(titulo(`${i + 1}. ${s.titulo}`));
+    // Con analisis por grafico, la lectura de la seccion abre y cada grafico va seguido de su analisis.
+    const conAnalisis = s.graficos.some((g) => g.analisis);
+    if (conAnalisis) cuerpo.push(...parrafos(s.texto));
     s.graficos.forEach((g) => {
       const img = imagenes.get(g);
       cuerpo.push(
@@ -267,10 +288,11 @@ export const exportarWord = async (
           }),
         );
       }
+      cuerpo.push(...parrafos(g.analisis, 200));
     });
-    if (s.texto) cuerpo.push(new Paragraph({ spacing: { before: 60, after: 120 }, alignment: AlignmentType.JUSTIFIED, children: [new TextRun(s.texto)] }));
+    if (!conAnalisis) cuerpo.push(...parrafos(s.texto));
     s.tablas.forEach((t) => {
-      cuerpo.push(tabla(t), new Paragraph({ spacing: { after: 120 }, children: [] }));
+      cuerpo.push(tabla(t), new Paragraph({ spacing: { after: 120 }, children: [] }), ...parrafos(t.analisis, 200));
     });
   });
 

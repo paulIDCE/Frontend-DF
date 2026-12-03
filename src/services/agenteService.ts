@@ -96,6 +96,8 @@ export interface GraficoInforme {
   resaltar?: string;
   /** Lineas de referencia (minimo normativo, mediana de pares…). */
   referencias?: { valor: number; etiqueta: string }[];
+  /** Analisis del LLM que va justo despues del grafico: parrafos separados por `\n` y viñetas `- `. */
+  analisis?: string;
 }
 
 export interface TablaInforme {
@@ -106,6 +108,8 @@ export interface TablaInforme {
   yo?: number[];
   /** Filas de mediana o total. */
   med?: number[];
+  /** Analisis del LLM, solo en tablas de una seccion sin graficos (mismo formato que en el grafico). */
+  analisis?: string;
 }
 
 export interface InformeEstructurado {
@@ -117,8 +121,10 @@ export interface InformeEstructurado {
   corte: string;
   comparado_con: string;
   semaforo: { nivel: "v" | "a" | "r"; color: string; motivo: string } | null;
+  /** Puede traer varios parrafos separados por `\n`. */
   conclusion: string;
   kpis: KpiInforme[];
+  /** `texto` es la lectura de la seccion (parrafos y viñetas); el analisis de cada pieza va en su grafico o tabla. */
   secciones: { clave: string; titulo: string; texto: string; graficos: GraficoInforme[]; tablas: TablaInforme[] }[];
   alertas: string[];
   notas: string[];
@@ -130,8 +136,8 @@ export type ResultadoInforme =
   | { tipo: "informe"; html: string; informe?: InformeEstructurado; meta?: MetaInforme }
   | { tipo: "pregunta"; texto: string };
 
-/** Margen amplio: el workflow tarda 15–30 s (consultas + una llamada al LLM). */
-const TIEMPO_MAXIMO_MS = 120_000;
+/** Margen amplio: el LLM razona antes de redactar un analisis por grafico y puede tardar 2–4 min. */
+const TIEMPO_MAXIMO_MS = 300_000;
 
 export const solicitarInforme = async (cuerpo: SolicitudInforme, signal?: AbortSignal): Promise<ResultadoInforme> => {
   if (!URL_INFORMES) {

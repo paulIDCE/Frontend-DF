@@ -1,5 +1,7 @@
 # Plan de integración por fases — Managerial Analyzer (04) y RADAR (05)
 
+> **19/10/2026:** para planificar y delegar manda [08_PLAN_CENTRALIZADO.md](08_PLAN_CENTRALIZADO.md), que une este plan con el del backend y la solicitud a la fuente de los datos. Este documento queda como referencia del detalle de cada ítem.
+
 Unifica en **una sola hoja de ruta** las funcionalidades propuestas en
 [04_INTEGRACION_MANAGERIAL_ANALYZER.md](04_INTEGRACION_MANAGERIAL_ANALYZER.md) (MA) y
 [05_COMPARATIVA_RADAR_RFD.md](05_COMPARATIVA_RADAR_RFD.md) (RADAR). Fecha: 01/10/2026.

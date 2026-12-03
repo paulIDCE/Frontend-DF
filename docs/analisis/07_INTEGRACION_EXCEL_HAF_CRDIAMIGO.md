@@ -1,5 +1,7 @@
 # 07 · Integración del Excel HAF_CRDIAMIGO al proyecto AnalisisFinanciero
 
+> **19/10/2026:** las fases y los responsables están en [08_PLAN_CENTRALIZADO.md](08_PLAN_CENTRALIZADO.md). Ahí se corrigen dos puntos de este documento (§1.1 del 08): la BD ya tiene el balance por cuenta SEPS, y suficiencia patrimonial y FK ya existen como `SB025` / `SBP003`.
+
 > Qué del libro `HAF_CRDIAMIGO_febrero_25.xlsm` (HAF mono-entidad de **COAC CREDIAMIGO LTDA.**, segmento 2,
 > corte feb-2025) vale la pena traer al proyecto, y en qué situación está cada cosa respecto a lo que ya
 > tenemos. Acompaña a 07a (UX), 07b (datos) y 07c (fortalezas/debilidades). Sigue el estilo de los

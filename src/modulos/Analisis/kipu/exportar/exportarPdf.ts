@@ -2,7 +2,7 @@ import type { Content, TableCell, TDocumentDefinitions, TVirtualFileSystem } fro
 import type { GraficoInforme, InformeEstructurado, KpiInforme, TablaInforme } from "@/services/agenteService";
 import { color } from "@idce/kit";
 import type { ImagenGrafico } from "./imagenesGraficos";
-import { COLOR_SEMAFORO_DOC, FILAS_TABLA_INDIVISIBLE, deltaKpi, fuenteInforme, interopDefault, pt, subtituloInforme, valorKpi } from "./contenido";
+import { COLOR_SEMAFORO_DOC, FILAS_TABLA_INDIVISIBLE, bloquesTexto, deltaKpi, fuenteInforme, interopDefault, pt, subtituloInforme, valorKpi } from "./contenido";
 
 /**
  * Informe de Kipu en PDF con `pdfmake`, descarga directa (sin el dialogo de impresion). Reglas de
@@ -51,6 +51,15 @@ const bloqueGrafico = (g: GraficoInforme, img: ImagenGrafico | undefined): Conte
   unbreakable: true,
   margin: [0, 4, 0, 10],
 });
+
+/** Texto del LLM: un parrafo justificado por linea y las viñetas "- " como lista; cada parrafo es indivisible. */
+const parrafos = (texto: string | undefined, margenFinal = 8): Content[] =>
+  bloquesTexto(texto).map((b, i, todos) => {
+    const margin: [number, number, number, number] = [0, 0, 0, i === todos.length - 1 ? margenFinal : 4];
+    return b.tipo === "parrafo"
+      ? { text: b.texto, alignment: "justify" as const, margin, unbreakable: true }
+      : { ul: b.items.map((item) => ({ text: item, margin: [0, 0, 0, 2] as [number, number, number, number] })), margin };
+  });
 
 const bloqueTabla = (t: TablaInforme): Content => {
   const cabecera: TableCell[] = t.cols.map((c) => ({ text: c, style: "cabeceraTabla" }));
@@ -119,7 +128,7 @@ const definicion = (informe: InformeEstructurado, imagenes: Map<GraficoInforme, 
             {
               stack: [
                 ...(informe.semaforo ? [{ text: informe.semaforo.color, bold: true, color: COLOR_SEMAFORO_DOC[informe.semaforo.nivel], margin: [0, 0, 0, 3] as [number, number, number, number] }] : []),
-                { text: informe.conclusion, alignment: "justify" as const },
+                ...parrafos(informe.conclusion, 0),
                 ...(informe.semaforo ? [{ text: `Semáforo: ${informe.semaforo.motivo}`, fontSize: pt("rotulo"), color: color.tinta.tenue, margin: [0, 4, 0, 0] as [number, number, number, number] }] : []),
               ],
               fillColor: color.identidad.sutil,
@@ -144,10 +153,13 @@ const definicion = (informe: InformeEstructurado, imagenes: Map<GraficoInforme, 
   if (informe.kpis.length) contenido.push(bloqueKpis(informe.kpis, informe.comparado_con));
 
   informe.secciones.forEach((s, i) => {
+    // Con analisis por grafico, la lectura de la seccion abre y cada grafico va seguido de su analisis.
+    const conAnalisis = s.graficos.some((g) => g.analisis);
     const bloques: Content[] = [
-      ...s.graficos.map((g) => bloqueGrafico(g, imagenes.get(g))),
-      ...(s.texto ? [{ text: s.texto, alignment: "justify" as const, margin: [0, 0, 0, 8] as [number, number, number, number] }] : []),
-      ...s.tablas.map(bloqueTabla),
+      ...(conAnalisis ? parrafos(s.texto) : []),
+      ...s.graficos.flatMap((g) => [bloqueGrafico(g, imagenes.get(g)), ...parrafos(g.analisis, 12)]),
+      ...(conAnalisis ? [] : parrafos(s.texto)),
+      ...s.tablas.flatMap((t) => [bloqueTabla(t), ...parrafos(t.analisis, 12)]),
     ];
     const titulo = tituloSeccion(`${i + 1}. ${s.titulo}`);
     // El titulo viaja con su primer bloque si este es indivisible (grafico, tabla corta o texto);

@@ -43,8 +43,23 @@ type Paso = "elegir" | "personalizar" | "generando" | "resultado";
 
 type Formato = "word" | "pdf";
 
-/** Lo que el usuario ve mientras espera (el workflow tarda 15–30 s). */
-const ETAPAS = ["Consultando la base de datos…", "Calculando indicadores y pares…", "Redactando el informe…", "Dando los últimos retoques…"];
+/**
+ * Lo que el usuario ve mientras espera, con el segundo en que empieza cada etapa. El workflow tarda
+ * 1–2 min: unos segundos de consultas y calculos, y el resto el LLM razonando y redactando un
+ * analisis por grafico.
+ */
+const ETAPAS: { desde: number; texto: string }[] = [
+  { desde: 0, texto: "Consultando la base de datos…" },
+  { desde: 6, texto: "Calculando indicadores, tendencias y pares…" },
+  { desde: 15, texto: "Analizando cada gráfico y tabla…" },
+  { desde: 45, texto: "Redactando el análisis de cada gráfico…" },
+  { desde: 90, texto: "Revisando cifras y armando las alertas…" },
+  { desde: 130, texto: "Casi listo: dando los últimos retoques…" },
+];
+
+const etapaEn = (segundos: number) => ETAPAS.filter((e) => e.desde <= segundos).at(-1)?.texto ?? ETAPAS[0].texto;
+
+const reloj = (segundos: number) => `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, "0")}`;
 
 const COLOR_SEMAFORO: Record<string, string> = { ROJO: "error", ÁMBAR: "warning", VERDE: "success" };
 
@@ -119,16 +134,16 @@ const Kipu = ({ entidad, archivo, corte, ultimoCorte, hoja, onIrAHoja, tamano, r
   const [resultado, setResultado] = useState<ResultadoInforme | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [verInforme, setVerInforme] = useState(false);
-  const [etapa, setEtapa] = useState(0);
+  const [segundos, setSegundos] = useState(0);
   const [exportando, setExportando] = useState<Formato | null>(null);
   const sesion = useMemo(() => nuevoIdSesion(), []);
   const solicitud = useRef<AbortController | null>(null);
   const configurado = agenteConfigurado();
 
-  // Mensajes de avance mientras genera; se detiene al terminar.
+  // Reloj de la espera (de el salen la etapa y el tiempo transcurrido); se detiene al terminar.
   useEffect(() => {
     if (paso !== "generando") return;
-    const id = setInterval(() => setEtapa((e) => Math.min(e + 1, ETAPAS.length - 1)), 7000);
+    const id = setInterval(() => setSegundos((s) => s + 1), 1000);
     return () => clearInterval(id);
   }, [paso]);
 
@@ -176,7 +191,7 @@ const Kipu = ({ entidad, archivo, corte, ultimoCorte, hoja, onIrAHoja, tamano, r
     const control = new AbortController();
     solicitud.current = control;
     setError(null);
-    setEtapa(0);
+    setSegundos(0);
     setPaso("generando");
     try {
       const r = await solicitarInforme(cuerpo, control.signal);
@@ -350,8 +365,11 @@ const Kipu = ({ entidad, archivo, corte, ultimoCorte, hoja, onIrAHoja, tamano, r
             <div className="flex flex-col items-center gap-4 py-10 text-center">
               <KipuMascota size={96} pensando />
               <div className="flex flex-col gap-1">
-                <strong className="text-subtitulo text-tinta">{ETAPAS[etapa]}</strong>
-                <span className="text-detalle text-tinta-secundaria">Suele tomar entre 15 y 30 segundos.</span>
+                <strong className="text-subtitulo text-tinta">{etapaEn(segundos)}</strong>
+                <span className="text-detalle text-tinta-secundaria">
+                  Suele tomar entre 1 y 2 minutos: analizo cada gráfico antes de redactar. Llevamos {reloj(segundos)}.
+                </span>
+                <span className="text-rotulo text-tinta-tenue">Puedes cerrar este panel y seguir en la revista; te espero con el informe listo.</span>
               </div>
               <Button onClick={cancelar}>Cancelar</Button>
             </div>

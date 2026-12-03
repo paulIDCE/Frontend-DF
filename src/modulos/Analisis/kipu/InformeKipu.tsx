@@ -2,7 +2,7 @@ import { Tag } from "antd";
 import { Delta, FilaKpis, KpiCard, TablaAnalitica, TarjetaGrafica } from "@idce/kit";
 import type { InformeEstructurado, KpiInforme, TablaInforme } from "@/services/agenteService";
 import { altoGrafico, fmt, opcionGrafico } from "./graficosInforme";
-import { fuenteInforme } from "./exportar/contenido";
+import { bloquesTexto, fuenteInforme } from "./exportar/contenido";
 import { InsigniaFuente } from "@/modulos/Explorador/FuenteDatos";
 
 /**
@@ -49,6 +49,29 @@ const Tabla = ({ t }: { t: TablaInforme }) => {
   );
 };
 
+/** Texto del LLM: un parrafo por linea y las viñetas "- " como lista. */
+const TextoAnalisis = ({ texto, className = "" }: { texto?: string | null; className?: string }) => {
+  const bloques = bloquesTexto(texto);
+  if (!bloques.length) return null;
+  return (
+    <div className={`flex flex-col gap-2 text-justify ${className}`}>
+      {bloques.map((b, i) =>
+        b.tipo === "parrafo" ? (
+          <p key={i} className="m-0">
+            {b.texto}
+          </p>
+        ) : (
+          <ul key={i} className="m-0 flex flex-col gap-1 pl-5">
+            {b.items.map((item, j) => (
+              <li key={j}>{item}</li>
+            ))}
+          </ul>
+        )
+      )}
+    </div>
+  );
+};
+
 const InformeKipu = ({ informe }: { informe: InformeEstructurado }) => (
   <article className="kipu-informe flex flex-col gap-4 text-cuerpo text-tinta">
     <header className="flex flex-col gap-1">
@@ -67,7 +90,7 @@ const InformeKipu = ({ informe }: { informe: InformeEstructurado }) => (
           {informe.semaforo.color}
         </Tag>
       )}
-      <p className="m-0">{informe.conclusion}</p>
+      <TextoAnalisis texto={informe.conclusion} />
       {informe.semaforo && <p className="m-0 mt-1 text-rotulo text-tinta-tenue">Semáforo: {informe.semaforo.motivo}</p>}
     </section>
 
@@ -80,29 +103,38 @@ const InformeKipu = ({ informe }: { informe: InformeEstructurado }) => (
     )}
 
     {informe.secciones.map((s, i) => {
-      const dos = s.graficos.length > 1 && !s.graficos.some((g) => g.tipo === "barras_h");
+      // Con analisis por grafico, cada grafico va a todo el ancho seguido de su analisis (como en
+      // los informes de comite); sin el (informes anteriores), en pareja y la lectura despues.
+      const conAnalisis = s.graficos.some((g) => g.analisis);
+      const dos = !conAnalisis && s.graficos.length > 1 && !s.graficos.some((g) => g.tipo === "barras_h");
       return (
         <section key={s.clave} className="flex flex-col gap-3">
           <h3 className="m-0 border-0 border-b-2 border-solid border-identidad pb-1 text-subtitulo font-bold text-identidad">
             {i + 1}. {s.titulo}
           </h3>
+          {conAnalisis && <TextoAnalisis texto={s.texto} />}
           {s.graficos.length > 0 && (
             <div className={`grid gap-3 ${dos ? "lg:grid-cols-2" : "grid-cols-1"}`}>
               {s.graficos.map((g) => (
-                <TarjetaGrafica
-                  key={g.titulo}
-                  titulo={g.titulo}
-                  subtitulo={g.unidad || undefined}
-                  option={opcionGrafico(g)}
-                  alto={altoGrafico(g)}
-                  estadisticas={g.tipo !== "barras_h"}
-                />
+                <div key={g.titulo} className="flex flex-col gap-2">
+                  <TarjetaGrafica
+                    titulo={g.titulo}
+                    subtitulo={g.unidad || undefined}
+                    option={opcionGrafico(g)}
+                    alto={altoGrafico(g)}
+                    estadisticas={g.tipo !== "barras_h"}
+                  />
+                  <TextoAnalisis texto={g.analisis} />
+                </div>
               ))}
             </div>
           )}
-          {s.texto && <p className="m-0">{s.texto}</p>}
+          {!conAnalisis && <TextoAnalisis texto={s.texto} />}
           {s.tablas.map((t, j) => (
-            <Tabla key={j} t={t} />
+            <div key={j} className="flex flex-col gap-2">
+              <Tabla t={t} />
+              <TextoAnalisis texto={t.analisis} />
+            </div>
           ))}
         </section>
       );

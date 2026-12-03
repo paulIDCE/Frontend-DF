@@ -514,7 +514,27 @@ Uso en el front: tipos en `src/types/api.ts` (`esSinHistoria`), adaptadores (`_f
 - Respuesta: `{ "status": "Healthy", "detalle": "..." }`.
 - Con `Datos:Sql:Habilitado = true` también pasa a `Degraded` si SQL cae: mientras tanto todos los endpoints responden solo con JSON (BackendDF, 05/10/2026). El front lo usa en la banda de origen de datos (`src/layout/AvisoOrigenDatos.tsx`).
 
-**Origen SQL / JSON por endpoint (05/10/2026).** Ningún endpoint es 100 % SQL: el orden de las filas, los títulos y el catálogo de entidades salen del JSON. De SQL salen los saldos de las cuentas @NNNN y los 5 indicadores de solvencia de EFI05. Son *mixtos* EFI01/SFN01, EFI02/SFN02, EFI05, EFI06/SFN06 (solo con el análisis "saldo"), EFI07, EFI10, `/entidades/{id}/reporte`, `/entidades/series`, `/rankings` y `/sistema/series`. El resto (macro BCE, anualizados, fuentes y usos, indicadores, CAMELS, PERLAS, cartera, tasas, SFN05/07/08) sale del JSON. Las fechas ya son las de la ventana de la BD, salvo EFI09, TPE02 y CAR03, que no salen del .sav. Mapa en el front: `origenCuadro` (`src/layout/origenDatos.ts`).
+**Origen SQL / JSON por cuadro (17/11/2026).** Fuente: catálogo de la BD (`dbo.CuadroFila`, fases 2 y 3 de BackendDF), comprobado con `/api/meta` (`cuadrosPorFuente = { bd: 6, json: 216, mixto: 13 }`) y `filasPorFuente` de la API local. El orden de las filas, los títulos y el catálogo de entidades siguen saliendo del JSON. Las fechas son las de la ventana de la BD, salvo EFI09, TPE02 y CAR03, que no salen del .sav.
+
+| Cuadro | Filas BD / JSON | Qué sale de la BD | Qué sigue en el JSON | Dónde se ve |
+|---|---|---|---|---|
+| EFI01 / SFN01 | 202 / 0 | Saldos @NNNN y `pasipat` | — | Explorador 1.1; revista hojas 1, 2 |
+| EFI02 / SFN02 | 117 / 0 | Saldos y los 7 márgenes (`Marg_Ne`… `Gan_Eje`) | — | Explorador 1.2; revista hojas 2, 10 |
+| EFI03 / SFN03 | 100 / 17 | Cuentas anualizadas (`ANUALIZADO`, ×12/mes) | 17 filas | Explorador 1.3; revista hoja 11 |
+| EFI04 / SFN04 | 23 / 64 | "Variación mensual" (`VARIACION_1`) | Fuentes, usos y resultados | Explorador 1.4; revista hoja 34 |
+| EFI05 | 6 / 1 | Los 5 de patrimonio técnico y `PTR_9` | `Ex_Patri_Reque`; SFN05 entero | Explorador 1.5 |
+| EFI06 / SFN06 | 8 328 / 0 · 12 645 / 0 | Saldo, vertical (`RATIO`) y horizontal (`VARIACION_12`) | — | Explorador 1.6; revista hojas 12 (castigados), 33 |
+| EFI07 / CAR01 | 180 / 106 | Saldos, `IF011`, por vencer, vencida, VIS y 70 `tasa_X` | Cartera por estado de los bancos (`IF007`…`IF010`, `Refi_*`, `Rees_*`, `Impro_*`) | Explorador 2.1 |
+| EFI10 | 16 / 54 | Saldos y `tasa_21`, `tasa_210110`, `tasa_210135` | 54 filas | Explorador 2.4 |
+| EFI11 / CAR05 | 2 / 39 | ROA y ROE (`IF002`, `IF004`) | 39 indicadores | Explorador 3.1 |
+| EFI12 | 2 / 19 | `E1_ROA`, `E4_ROE` | 19 | Explorador 3.2 |
+| EFI13 | 6 / 34 | PERLAS E1, E3, E4, E6, `R12_ROA`, `R13_ROE` | 34 | Explorador 3.3 |
+| REP01 (`/entidades/{id}/reporte`) | 400 / 376 | Saldos, `@xA`, márgenes y `*_anual`, ROA/ROE, PERLAS E1-E6, `IF011`, `tasa_14`, `SB005`, `SB008`, `SOLVENCIA` | Indicadores, puntajes CAMELS/PERLAS, tasas, montos, cartera por estado | Revista hojas 1, 4, 10, 11, 12, 17, 27-29, 31, 32, 35, 36; Monitor |
+| CAR02-04, EFI08, EFI09, SFN05, TEA01/02, TPE01/02, macro | 0 / todas | — | Todo | Explorador 1.5 y 2.2-2.4 (sector), 2.2-2.3 (entidad); Tasas; Macro |
+
+`/rankings` y `/sistema/series` toman los valores de REP01 y de los cuadros SFN/CAR de arriba. Mapa en el front, solo mientras llega la respuesta: `origenCuadro` (`src/layout/origenDatos.ts`).
+
+**Precálculo (BackendDF fase 4, `db/fase4/README.md`, 16/11/2026, aún sin commit).** Después de cada carga, los 19 cuadros con fórmula se calculan una vez y se guardan comprimidos en `dbo.CuadroValor`; las peticiones solo leen. Los valores son los mismos que en vivo, salvo el último dígito binario. Mientras una carga o una fórmula editada no está precalculada, el cuadro se calcula en vivo. Se activa con `Datos:Sql:Precalculo:Habilitado`. No cambia el contrato: `/api/meta` agrega la fuente `precalculo-cuadros` y una entrada en `advertencias` con el estado del cálculo.
 
 ---
 
